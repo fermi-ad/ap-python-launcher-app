@@ -181,10 +181,11 @@ class AppsTable extends StatelessWidget {
 
   Widget _buildAction(
     final RowState state,
-    final String repo,
+    final AppInfo app,
     final String tag, {
     final double? width,
   }) {
+    final repo = app.repo;
     final endButton = EndButton(
       onPressed: (state.kind == RowStateKind.ending || state.launchId == null)
           ? null
@@ -215,7 +216,19 @@ class AppsTable extends StatelessWidget {
         state.kind == RowStateKind.ending) {
       inner = endButton;
     } else {
-      inner = LaunchButton(onPressed: () => onLaunch(repo, tag));
+      final capacity = app.launchCapacity;
+      final atLimit =
+          capacity != null &&
+          capacity.occupiedSlots >= capacity.maxConcurrentLaunches;
+      final launchButton = LaunchButton(
+        onPressed: atLimit ? null : () => onLaunch(repo, tag),
+      );
+      inner = atLimit
+          ? Tooltip(
+              message: 'Maximum concurrent launches reached',
+              child: launchButton,
+            )
+          : launchButton;
     }
 
     return width != null ? SizedBox(width: width, child: inner) : inner;
@@ -275,7 +288,7 @@ class AppsTable extends StatelessWidget {
                     const SizedBox(height: 8),
                     Align(
                       alignment: Alignment.centerLeft,
-                      child: _buildAction(state, a.repo, tag),
+                      child: _buildAction(state, a, tag),
                     ),
                     const Divider(height: 24),
                   ],
@@ -363,7 +376,7 @@ class AppsTable extends StatelessWidget {
                       SizedBox(width: 120, child: Text(_statusText(state))),
                     ),
                     DataCell(
-                      _buildAction(state, a.repo, tag, width: actionsWidth),
+                      _buildAction(state, a, tag, width: actionsWidth),
                     ),
                   ],
                 );
@@ -381,8 +394,8 @@ class LaunchButton extends StatelessWidget {
   /// Creates a [LaunchButton] with the given [onPressed] callback.
   const LaunchButton({required this.onPressed, super.key});
 
-  /// Called when the button is tapped.
-  final VoidCallback onPressed;
+  /// Called when the button is tapped, or `null` to disable the button.
+  final VoidCallback? onPressed;
 
   @override
   Widget build(final BuildContext context) {

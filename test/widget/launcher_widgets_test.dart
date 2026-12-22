@@ -1,3 +1,5 @@
+import 'dart:ui' show PointerDeviceKind;
+
 import 'package:ap_python_launcher_app/api_service.dart' as api;
 import 'package:ap_python_launcher_app/launcher/models.dart' as models;
 import 'package:ap_python_launcher_app/launcher/widgets.dart'
@@ -92,6 +94,61 @@ void main() {
       expect(launches, 1);
     });
 
+    testWidgets('launch is disabled at capacity and explains why on hover', (
+      final tester,
+    ) async {
+      var launches = 0;
+      Future<void> showApp(final int occupiedSlots) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: BisonThemeData.dark(),
+            home: Scaffold(
+              body: SizedBox(
+                width: 400,
+                child: AppsTable(
+                  apps: [
+                    api.AppInfo(
+                      repo: 'ap-python/foo',
+                      tag: 'latest',
+                      allTags: const [],
+                      launchCapacity: api.LaunchCapacity(
+                        occupiedSlots: occupiedSlots,
+                        maxConcurrentLaunches: 1,
+                      ),
+                    ),
+                  ],
+                  rowStateFor: (final repo, final tag) =>
+                      const models.RowState(kind: models.RowStateKind.idle),
+                  onLaunch: (final repo, final tag) async {
+                    launches++;
+                  },
+                  onEnd: (final id, final repo, final tag) async {},
+                ),
+              ),
+            ),
+          ),
+        );
+      }
+
+      final launch = find.widgetWithText(FilledButton, 'Launch');
+      await showApp(1);
+      expect(tester.widget<FilledButton>(launch).onPressed, isNull);
+      await tester.tap(launch);
+      expect(launches, 0);
+
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer();
+      await mouse.moveTo(tester.getCenter(launch));
+      await tester.pumpAndSettle();
+      expect(find.text('Maximum concurrent launches reached'), findsOneWidget);
+      await mouse.removePointer();
+
+      await showApp(0);
+      await tester.pumpAndSettle();
+      await tester.tap(launch);
+      expect(launches, 1);
+    });
+
     testWidgets('renders one row per app (wide layout)', (final tester) async {
       await tester.pumpWidget(
         MaterialApp(
@@ -165,6 +222,10 @@ void main() {
                       repo: 'ap-python/foo',
                       tag: 'latest',
                       allTags: const [],
+                      launchCapacity: const api.LaunchCapacity(
+                        occupiedSlots: 1,
+                        maxConcurrentLaunches: 1,
+                      ),
                     ),
                   ],
                   rowStateFor: stateFor,
