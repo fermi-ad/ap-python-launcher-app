@@ -153,6 +153,8 @@ void main() {
       final tester,
     ) async {
       const longName = 'beam-diagnostics-dashboard-for-shift-operators';
+      await tester.binding.setSurfaceSize(const Size(1104, 600));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
       final launchedRepos = <String>[];
       await tester.pumpWidget(
         MaterialApp(
@@ -160,7 +162,7 @@ void main() {
           darkTheme: BisonThemeData.dark(),
           home: Scaffold(
             body: SizedBox(
-              width: 1000,
+              width: 1104,
               child: AppsTable(
                 apps: [
                   api.AppInfo.fromJson({
@@ -199,13 +201,16 @@ void main() {
       expect(find.text('bar'), findsOneWidget);
       expect(find.text('Updated'), findsOneWidget);
       final table = tester.widget<DataTable>(find.byType(DataTable));
+      String? cellText(final Widget cell) => switch (cell) {
+        SizedBox(child: Text(:final data)) => data,
+        _ => null,
+      };
       final launchesIndex = table.columns.indexWhere(
-        (final column) =>
-            column.label is Text && (column.label as Text).data == 'Launches',
+        (final column) => cellText(column.label) == 'Launches',
       );
       expect(launchesIndex, isNonNegative);
-      expect((table.rows[0].cells[launchesIndex].child as Text).data, '2/3');
-      expect((table.rows[1].cells[launchesIndex].child as Text).data, '—');
+      expect(cellText(table.rows[0].cells[launchesIndex].child), '2/3');
+      expect(cellText(table.rows[1].cells[launchesIndex].child), '—');
       final timestamp = find.textContaining('Sep');
       final tagInfo = find.byTooltip('Tag: latest');
       expect(tester.getCenter(tagInfo).dy, tester.getCenter(timestamp).dy);
@@ -231,11 +236,22 @@ void main() {
       expect(launchButtons, findsNWidgets(2));
       await tester.tap(launchButtons.at(1));
       expect(launchedRepos, ['ap-python/bar']);
+      final tableScroll = tester.state<ScrollableState>(
+        find.byType(Scrollable),
+      );
+      expect(tableScroll.position.maxScrollExtent, 0);
+
+      await tester.binding.setSurfaceSize(const Size(1103, 600));
+      await tester.pumpAndSettle();
+      expect(find.byType(DataTable), findsNothing);
+      expect(find.textContaining('Updated:'), findsNWidgets(2));
     });
 
     testWidgets('ready actions align with both edges of Launch', (
       final tester,
     ) async {
+      await tester.binding.setSurfaceSize(const Size(1400, 600));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
       models.RowState stateFor(final String repo, final String tag) {
         if (repo == 'ap-python/bar') {
           return const models.RowState(kind: models.RowStateKind.idle);
@@ -298,6 +314,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('http://host:80/'), findsOneWidget);
       await mouse.removePointer();
+
+      await tester.binding.setSurfaceSize(const Size(1104, 600));
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.open_in_new), findsOneWidget);
+      expect(find.byIcon(Icons.delete_outline), findsOneWidget);
     });
 
     testWidgets('shows End disabled when ending', (final tester) async {

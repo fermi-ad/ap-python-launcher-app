@@ -214,6 +214,9 @@ class AppsTable extends StatelessWidget {
     final double? width,
   }) {
     final repo = app.repo;
+    final connectUrl = state.kind == RowStateKind.ready
+        ? state.connectUrl
+        : null;
     final endButton = EndButton(
       onPressed: (state.kind == RowStateKind.ending || state.launchId == null)
           ? null
@@ -221,8 +224,8 @@ class AppsTable extends StatelessWidget {
     );
 
     Widget inner;
-    if (state.kind == RowStateKind.ready && state.connectUrl != null) {
-      final connectButton = ConnectButton(url: state.connectUrl!);
+    if (connectUrl != null) {
+      final connectButton = ConnectButton(url: connectUrl);
       inner = width == null
           ? Wrap(
               spacing: 12,
@@ -262,9 +265,25 @@ class AppsTable extends StatelessWidget {
 
   @override
   Widget build(final BuildContext context) {
+    const double repositoryWidth = 240;
+    const double actionsWidth = 250;
+    const double statusWidth = 120;
+    const double launchesWidth = 120;
+    const double updatedWidth = 210;
+    const double columnSpacing = 24;
+    const double horizontalMargin = 24;
+    const minTableWidth =
+        repositoryWidth +
+        actionsWidth +
+        statusWidth +
+        launchesWidth +
+        updatedWidth +
+        4 * columnSpacing +
+        2 * horizontalMargin;
+
     return LayoutBuilder(
       builder: (final context, final constraints) {
-        final isNarrow = constraints.maxWidth < 720;
+        final isNarrow = constraints.maxWidth < minTableWidth;
 
         if (isNarrow) {
           return Column(
@@ -310,15 +329,13 @@ class AppsTable extends StatelessWidget {
           );
         }
 
-        const double repositoryWidth = 240;
-        const double actionsWidth = 270;
-
         return SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: ConstrainedBox(
             constraints: BoxConstraints(minWidth: constraints.maxWidth),
             child: DataTable(
-              columnSpacing: 24,
+              columnSpacing: columnSpacing,
+              horizontalMargin: horizontalMargin,
               dataRowMaxHeight: double.infinity,
               columns: [
                 const DataColumn(
@@ -331,12 +348,17 @@ class AppsTable extends StatelessWidget {
                   label: SizedBox(width: actionsWidth, child: Text('Actions')),
                 ),
                 const DataColumn(
-                  label: SizedBox(width: 120, child: Text('Status')),
+                  label: SizedBox(width: statusWidth, child: Text('Status')),
                 ),
-                const DataColumn(label: Text('Launches')),
+                const DataColumn(
+                  label: SizedBox(
+                    width: launchesWidth,
+                    child: Text('Launches'),
+                  ),
+                ),
                 DataColumn(
                   label: SizedBox(
-                    width: 210,
+                    width: updatedWidth,
                     child: Row(
                       children: [
                         const Text('Updated'),
@@ -366,12 +388,20 @@ class AppsTable extends StatelessWidget {
                       _buildAction(state, a, tag, width: actionsWidth),
                     ),
                     DataCell(
-                      SizedBox(width: 120, child: Text(_statusText(state))),
+                      SizedBox(
+                        width: statusWidth,
+                        child: Text(_statusText(state)),
+                      ),
                     ),
-                    DataCell(Text(_formatLaunches(a))),
                     DataCell(
                       SizedBox(
-                        width: 210,
+                        width: launchesWidth,
+                        child: Text(_formatLaunches(a)),
+                      ),
+                    ),
+                    DataCell(
+                      SizedBox(
+                        width: updatedWidth,
                         child: _updatedLabel(
                           _formatTimestamp(a.tagTimestamp),
                           tag,
