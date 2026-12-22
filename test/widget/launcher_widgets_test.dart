@@ -102,17 +102,17 @@ void main() {
               width: 1000,
               child: AppsTable(
                 apps: [
-                  api.AppInfo(
-                    repo: 'ap-python/foo',
-                    tag: 'latest',
-                    tagTimestamp: '2026-09-15T16:00:00Z',
-                    allTags: const [],
-                  ),
-                  api.AppInfo(
-                    repo: 'ap-python/bar',
-                    tag: 'v1',
-                    allTags: const [],
-                  ),
+                  api.AppInfo.fromJson({
+                    'repo': 'ap-python/foo',
+                    'tag': 'latest',
+                    'tagTimestamp': '2026-09-15T16:00:00Z',
+                    'launchCapacity': {
+                      'occupiedSlots': 2,
+                      'maxConcurrentLaunches': 3,
+                      'runningLaunches': 1,
+                    },
+                  }),
+                  api.AppInfo.fromJson({'repo': 'ap-python/bar', 'tag': 'v1'}),
                 ],
                 rowStateFor: (final repo, final tag) =>
                     const models.RowState(kind: models.RowStateKind.idle),
@@ -128,6 +128,14 @@ void main() {
       expect(find.text('foo'), findsOneWidget);
       expect(find.text('bar'), findsOneWidget);
       expect(find.text('Updated'), findsOneWidget);
+      final table = tester.widget<DataTable>(find.byType(DataTable));
+      final launchesIndex = table.columns.indexWhere(
+        (final column) =>
+            column.label is Text && (column.label as Text).data == 'Launches',
+      );
+      expect(launchesIndex, isNonNegative);
+      expect((table.rows[0].cells[launchesIndex].child as Text).data, '2/3');
+      expect((table.rows[1].cells[launchesIndex].child as Text).data, '—');
       expect(find.textContaining('Sep'), findsOneWidget);
       expect(find.byType(Tooltip), findsNWidgets(3));
       expect(find.text('Launch'), findsNWidgets(2));
@@ -232,6 +240,10 @@ void main() {
                       repo: 'ap-python/foo',
                       tag: 'latest',
                       allTags: const [],
+                      launchCapacity: const api.LaunchCapacity(
+                        occupiedSlots: 0,
+                        maxConcurrentLaunches: 1,
+                      ),
                     ),
                   ],
                   rowStateFor: (final repo, final tag) =>
@@ -248,6 +260,7 @@ void main() {
       expect(find.byType(DataTable), findsNothing);
       expect(find.text('foo'), findsOneWidget);
       expect(find.text('Updated: —'), findsOneWidget);
+      expect(find.text('Launches: 0/1'), findsOneWidget);
       expect(find.byType(Tooltip), findsOneWidget);
       expect(find.textContaining('Status:'), findsOneWidget);
       expect(find.text('Launch'), findsOneWidget);

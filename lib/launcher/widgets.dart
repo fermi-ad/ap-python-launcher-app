@@ -1,3 +1,6 @@
+/// Presentation widgets for the launcher catalog and launch status.
+library;
+
 import 'package:ap_python_launcher_app/api_service.dart' show AppInfo;
 import 'package:ap_python_launcher_app/connect/connect.dart' show openInNewTab;
 import 'package:ap_python_launcher_app/launcher/models.dart'
@@ -154,6 +157,12 @@ class AppsTable extends StatelessWidget {
     return 'Timezone: ${localTime.timeZoneName}';
   }
 
+  static String _formatLaunches(final AppInfo app) {
+    final capacity = app.launchCapacity;
+    if (capacity == null) return '—';
+    return '${capacity.occupiedSlots}/${capacity.maxConcurrentLaunches}';
+  }
+
   static String _statusText(final RowState state) {
     final override = state.statusOverride;
     if (override != null && override.isNotEmpty) return override;
@@ -255,6 +264,11 @@ class AppsTable extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
+                      'Launches: ${_formatLaunches(a)}',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
                       'Status: ${_statusText(state)}',
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
@@ -298,6 +312,7 @@ class AppsTable extends StatelessWidget {
                     ),
                   ),
                 ),
+                const DataColumn(label: Text('Launches')),
                 const DataColumn(
                   label: SizedBox(width: 120, child: Text('Status')),
                 ),
@@ -343,6 +358,7 @@ class AppsTable extends StatelessWidget {
                         ),
                       ),
                     ),
+                    DataCell(Text(_formatLaunches(a))),
                     DataCell(
                       SizedBox(width: 120, child: Text(_statusText(state))),
                     ),
