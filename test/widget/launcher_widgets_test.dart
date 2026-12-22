@@ -5,6 +5,7 @@ import 'package:ap_python_launcher_app/launcher/models.dart' as models;
 import 'package:ap_python_launcher_app/launcher/widgets.dart'
     show AppsTable, LaunchStatusPanel, StatusText;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show SystemChannels;
 import 'package:flutter_controls_core/flutter_controls_core.dart'
     show BisonButton, BisonThemeData;
 import 'package:flutter_test/flutter_test.dart';
@@ -313,6 +314,46 @@ void main() {
       await mouse.moveTo(connect.center);
       await tester.pumpAndSettle();
       expect(find.text('http://host:80/'), findsOneWidget);
+
+      final copiedValues = <Object?>[];
+      final messenger = tester.binding.defaultBinaryMessenger
+        ..setMockMethodCallHandler(SystemChannels.platform, (final call) async {
+          if (call.method == 'Clipboard.setData') {
+            copiedValues.add(call.arguments);
+          }
+          return null;
+        });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+
+      final copy = find.byTooltip('Copy URL to clipboard');
+      final ready = find.text('Ready');
+      expect(
+        tester.getCenter(copy).dy,
+        closeTo(tester.getCenter(ready).dy, 0.1),
+      );
+      expect(
+        tester.getTopLeft(copy).dx,
+        greaterThan(tester.getTopLeft(ready).dx),
+      );
+      await mouse.moveTo(tester.getCenter(copy));
+      await tester.pumpAndSettle();
+      expect(find.text('Copy URL to clipboard'), findsOneWidget);
+      await tester.tap(copy);
+      expect(copiedValues, [
+        {'text': 'http://host:80/'},
+      ]);
+      await tester.pump();
+      expect(
+        find.descendant(of: copy, matching: find.byIcon(Icons.check)),
+        findsOneWidget,
+      );
+      await tester.pump(const Duration(seconds: 2));
+      expect(
+        find.descendant(of: copy, matching: find.byIcon(Icons.content_copy)),
+        findsOneWidget,
+      );
       await mouse.removePointer();
 
       await tester.binding.setSurfaceSize(const Size(1104, 600));

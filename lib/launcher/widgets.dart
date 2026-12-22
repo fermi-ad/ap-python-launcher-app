@@ -1,13 +1,17 @@
 /// Presentation widgets for the launcher catalog and launch status.
 library;
 
+import 'dart:async' show Timer;
+
 import 'package:ap_python_launcher_app/api_service.dart' show AppInfo;
 import 'package:ap_python_launcher_app/connect/connect.dart' show openInNewTab;
 import 'package:ap_python_launcher_app/launcher/models.dart'
     show RowState, RowStateKind;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart'
+    show Clipboard, ClipboardData, PlatformException;
 import 'package:flutter_controls_core/flutter_controls_core.dart'
-    show BisonButton, BisonContext;
+    show BisonButton, BisonContext, BisonIconButton;
 import 'package:intl/intl.dart' show DateFormat;
 
 /// Displays a status message, rendering any embedded URL as a tappable link.
@@ -207,6 +211,28 @@ class AppsTable extends StatelessWidget {
     };
   }
 
+  static Widget _statusLabel(
+    final BuildContext context,
+    final RowState state, {
+    final bool showPrefix = false,
+    final TextStyle? style,
+  }) {
+    final text = Text(
+      '${showPrefix ? 'Status: ' : ''}${_statusText(state)}',
+      style: style,
+    );
+    final url = state.connectUrl;
+    if (state.kind != RowStateKind.ready || url == null) return text;
+
+    return Row(
+      spacing: context.bison.spacing.tinySpacing,
+      children: [
+        Flexible(child: text),
+        _CopyUrlButton(key: ValueKey(url), url: url),
+      ],
+    );
+  }
+
   Widget _buildAction(
     final RowState state,
     final AppInfo app,
@@ -266,7 +292,7 @@ class AppsTable extends StatelessWidget {
   @override
   Widget build(final BuildContext context) {
     const double repositoryWidth = 240;
-    const double actionsWidth = 250;
+    const double actionsWidth = 270;
     const double statusWidth = 120;
     const double launchesWidth = 120;
     const double updatedWidth = 210;
@@ -312,8 +338,10 @@ class AppsTable extends StatelessWidget {
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                     const SizedBox(height: 4),
-                    Text(
-                      'Status: ${_statusText(state)}',
+                    _statusLabel(
+                      context,
+                      state,
+                      showPrefix: true,
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                     const SizedBox(height: 8),
@@ -390,7 +418,7 @@ class AppsTable extends StatelessWidget {
                     DataCell(
                       SizedBox(
                         width: statusWidth,
-                        child: Text(_statusText(state)),
+                        child: _statusLabel(context, state),
                       ),
                     ),
                     DataCell(
@@ -417,6 +445,50 @@ class AppsTable extends StatelessWidget {
       },
     );
   }
+}
+
+class _CopyUrlButton extends StatefulWidget {
+  const _CopyUrlButton({required this.url, super.key});
+
+  final String url;
+
+  @override
+  State<_CopyUrlButton> createState() => _CopyUrlButtonState();
+}
+
+class _CopyUrlButtonState extends State<_CopyUrlButton> {
+  Timer? _resetTimer;
+  bool _copied = false;
+
+  Future<void> _copy() async {
+    try {
+      await Clipboard.setData(ClipboardData(text: widget.url));
+    } on PlatformException {
+      return;
+    }
+    if (!mounted) return;
+
+    _resetTimer?.cancel();
+    setState(() => _copied = true);
+    _resetTimer = Timer(const Duration(seconds: 1), () {
+      setState(() => _copied = false);
+    });
+  }
+
+  @override
+  void dispose() {
+    _resetTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(final BuildContext context) => Tooltip(
+    message: 'Copy URL to clipboard',
+    child: BisonIconButton.smallGhost(
+      icon: Icon(_copied ? Icons.check : Icons.content_copy, size: 16),
+      onPressed: _copy,
+    ),
+  );
 }
 
 /// A button that triggers a launch action.
