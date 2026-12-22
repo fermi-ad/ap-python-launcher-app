@@ -5,10 +5,6 @@ import 'package:ap_python_launcher_app/api_service.dart'
     show ApiService, AppInfo, LaunchCapacity, LaunchResponse, LaunchStatus;
 import 'package:ap_python_launcher_app/config.dart' show Config;
 import 'package:ap_python_launcher_app/job_store.dart' show JobStore, SavedJob;
-import 'package:ap_python_launcher_app/launcher/models.dart'
-    show RowState, RowStateKind;
-import 'package:ap_python_launcher_app/launcher/widgets.dart'
-    show AppsTable, Panel;
 import 'package:ap_python_launcher_app/launcher_page.dart' show LauncherPage;
 import 'package:flutter/material.dart';
 import 'package:flutter_controls_core/flutter_controls_core.dart'
@@ -19,7 +15,7 @@ import 'package:widgetbook/widgetbook.dart'
 /// Runs the preview without starting the launcher or contacting its API.
 void main() => runApp(const LauncherWidgetbook());
 
-/// The preview catalog for the launcher page and its components.
+/// The Widgetbook preview of the full launcher page.
 class LauncherWidgetbook extends StatelessWidget {
   /// Creates the launcher Widgetbook.
   const LauncherWidgetbook({super.key});
@@ -36,19 +32,6 @@ class LauncherWidgetbook extends StatelessWidget {
           ),
         ],
       ),
-      WidgetbookComponent(
-        name: 'AppsTable',
-        useCases: [
-          WidgetbookUseCase(
-            name: 'Desktop table',
-            builder: (final context) => const _CatalogPreview(width: 1160),
-          ),
-          WidgetbookUseCase(
-            name: 'Narrow cards',
-            builder: (final context) => const _CatalogPreview(width: 400),
-          ),
-        ],
-      ),
     ],
   );
 }
@@ -56,7 +39,10 @@ class LauncherWidgetbook extends StatelessWidget {
 const _dashboard = 'ap-python/beam-dashboard';
 const _demoUrl = 'about:blank';
 
-List<AppInfo> _demoApps({final int viewer = 0, final int dashboard = 2}) => [
+List<AppInfo> _demoApps({
+  required final int viewer,
+  required final int dashboard,
+}) => [
   _app('ap-python/data-viewer', '1.0.0', viewer, 1),
   _app('ap-python/orbit-monitor', '1.2.0', 1, 1),
   _app(_dashboard, '2.0.0', dashboard, 5),
@@ -169,64 +155,4 @@ class _DemoLauncher implements ApiService, JobStore {
   Future<void> removeJob(final String launchId) async {
     _jobs.remove(launchId);
   }
-}
-
-class _CatalogPreview extends StatelessWidget {
-  const _CatalogPreview({required this.width});
-
-  final double width;
-
-  static final List<AppInfo> _apps = _demoApps();
-
-  static RowState _rowState(final String repo, final String tag) {
-    if (repo == _dashboard) {
-      return const RowState(
-        kind: RowStateKind.ready,
-        launchId: 'demo-launch',
-        connectUrl: _demoUrl,
-      );
-    }
-    return const RowState(kind: RowStateKind.idle);
-  }
-
-  @override
-  Widget build(final BuildContext context) => Theme(
-    data: BisonThemeData.dark(),
-    child: ScaffoldMessenger(
-      child: Scaffold(
-        backgroundColor: Colors.black,
-        body: Builder(
-          builder: (final context) {
-            void showAction(final String action, final String repo) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('Preview: $action $repo')),
-              );
-            }
-
-            return SingleChildScrollView(
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: SizedBox(
-                  width: width,
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Panel(
-                      child: AppsTable(
-                        apps: _apps,
-                        rowStateFor: _rowState,
-                        onLaunch: (final repo, final tag) async =>
-                            showAction('Launch', repo),
-                        onEnd: (final launchId, final repo, final tag) async =>
-                            showAction('End', repo),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            );
-          },
-        ),
-      ),
-    ),
-  );
 }

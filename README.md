@@ -30,11 +30,8 @@ Run Widgetbook without a launcher backend:
 flutter run -d web-server --web-port 14500 -t lib/widgetbook.dart
 ```
 
-Under **AppsTable**, choose
-**Desktop table** or **Narrow cards** to preview available, at-limit, and ready
-apps with fixed sample data. Select **LauncherPage** to preview the whole page
-and try Refresh, Launch, and End with in-memory demo data.
-No real jobs are started or ended.
+Select **LauncherPage** to preview the whole page and try Refresh, Launch,
+and End with in-memory demo data. No real jobs are started or ended.
 
 ## Test
 

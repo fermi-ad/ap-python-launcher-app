@@ -152,6 +152,7 @@ void main() {
     testWidgets('renders app rows with actions next to the repository', (
       final tester,
     ) async {
+      const longName = 'beam-diagnostics-dashboard-for-shift-operators';
       final launchedRepos = <String>[];
       await tester.pumpWidget(
         MaterialApp(
@@ -163,7 +164,7 @@ void main() {
               child: AppsTable(
                 apps: [
                   api.AppInfo.fromJson({
-                    'repo': 'ap-python/foo',
+                    'repo': 'ap-python/$longName',
                     'tag': 'latest',
                     'tagTimestamp': '2026-09-15T16:00:00Z',
                     'launchCapacity': {
@@ -187,7 +188,14 @@ void main() {
       );
 
       expect(find.byType(DataTable), findsOneWidget);
-      expect(find.text('foo'), findsOneWidget);
+      final repositoryName = find.descendant(
+        of: find.byTooltip('ap-python/$longName'),
+        matching: find.text(longName),
+      );
+      expect(
+        tester.widget<Text>(repositoryName).overflow,
+        TextOverflow.ellipsis,
+      );
       expect(find.text('bar'), findsOneWidget);
       expect(find.text('Updated'), findsOneWidget);
       final table = tester.widget<DataTable>(find.byType(DataTable));
@@ -205,7 +213,7 @@ void main() {
         tester.getTopLeft(tagInfo).dx,
         closeTo(tester.getTopRight(timestamp).dx + 4, 0.1),
       );
-      expect(find.byType(Tooltip), findsNWidgets(3));
+      expect(find.byTooltip(RegExp('^Timezone:')), findsOneWidget);
       const headers = [
         'Repository',
         'Actions',
@@ -283,6 +291,13 @@ void main() {
       expect(end.right, closeTo(launch.right, 0.1));
       expect(end.left - connect.right, closeTo(12, 0.1));
       expect(connect.center.dy, closeTo(end.center.dy, 0.1));
+
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer();
+      await mouse.moveTo(connect.center);
+      await tester.pumpAndSettle();
+      expect(find.text('http://host:80/'), findsOneWidget);
+      await mouse.removePointer();
     });
 
     testWidgets('shows End disabled when ending', (final tester) async {

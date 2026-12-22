@@ -152,6 +152,17 @@ class AppsTable extends StatelessWidget {
         : DateFormat.yMMMd().add_jm().format(dateTime);
   }
 
+  static Widget _repositoryLabel(final String repo, {final TextStyle? style}) =>
+      Tooltip(
+        message: repo,
+        child: Text(
+          repo.replaceFirst(RegExp('^ap-python/'), ''),
+          style: style,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      );
+
   static Widget _updatedLabel(
     final String text,
     final String tag, {
@@ -221,8 +232,8 @@ class AppsTable extends StatelessWidget {
           : Row(
               spacing: 12,
               children: [
-                Expanded(flex: 3, child: connectButton),
-                Expanded(flex: 2, child: endButton),
+                Expanded(child: connectButton),
+                SizedBox(width: 101, child: endButton),
               ],
             );
     } else if (state.kind == RowStateKind.checking ||
@@ -260,20 +271,15 @@ class AppsTable extends StatelessWidget {
             children: apps.map((final a) {
               final tag = a.tag ?? 'latest';
               final state = rowStateFor(a.repo, tag);
-              final repoDisplay = a.repo.replaceFirst(
-                RegExp('^ap-python/'),
-                '',
-              );
 
               return Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
-                      repoDisplay,
+                    _repositoryLabel(
+                      a.repo,
                       style: Theme.of(context).textTheme.titleMedium,
-                      overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 4),
                     _updatedLabel(
@@ -304,7 +310,8 @@ class AppsTable extends StatelessWidget {
           );
         }
 
-        const double actionsWidth = 312;
+        const double repositoryWidth = 240;
+        const double actionsWidth = 270;
 
         return SingleChildScrollView(
           scrollDirection: Axis.horizontal,
@@ -315,7 +322,10 @@ class AppsTable extends StatelessWidget {
               dataRowMaxHeight: double.infinity,
               columns: [
                 const DataColumn(
-                  label: SizedBox(width: 300, child: Text('Repository')),
+                  label: SizedBox(
+                    width: repositoryWidth,
+                    child: Text('Repository'),
+                  ),
                 ),
                 const DataColumn(
                   label: SizedBox(width: actionsWidth, child: Text('Actions')),
@@ -343,20 +353,13 @@ class AppsTable extends StatelessWidget {
               rows: apps.map((final a) {
                 final tag = a.tag ?? 'latest';
                 final state = rowStateFor(a.repo, tag);
-                final repoDisplay = a.repo.replaceFirst(
-                  RegExp('^ap-python/'),
-                  '',
-                );
 
                 return DataRow(
                   cells: [
                     DataCell(
                       SizedBox(
-                        width: 300,
-                        child: Text(
-                          repoDisplay,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                        width: repositoryWidth,
+                        child: _repositoryLabel(a.repo),
                       ),
                     ),
                     DataCell(
@@ -440,10 +443,13 @@ class ConnectButton extends StatelessWidget {
       data: Theme.of(context).copyWith(
         colorScheme: Theme.of(context).colorScheme.copyWith(primary: success),
       ),
-      child: BisonButton.filled(
-        buttonLabel: 'Connect',
-        leftIcon: const Icon(Icons.open_in_new),
-        onPressed: () => openInNewTab(url),
+      child: Tooltip(
+        message: url,
+        child: BisonButton.filled(
+          buttonLabel: 'Connect',
+          leftIcon: const Icon(Icons.open_in_new),
+          onPressed: () => openInNewTab(url),
+        ),
       ),
     );
   }

@@ -76,11 +76,11 @@ class _LauncherPageState extends State<LauncherPage> {
   Widget build(final BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.black,
-      body: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1280),
-          child: SingleChildScrollView(
+      body: SingleChildScrollView(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1536),
             child: Padding(
               padding: const EdgeInsets.all(24),
               child: Column(
