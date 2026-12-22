@@ -152,6 +152,23 @@ class AppsTable extends StatelessWidget {
         : DateFormat.yMMMd().add_jm().format(dateTime);
   }
 
+  static Widget _updatedLabel(
+    final String text,
+    final String tag, {
+    final TextStyle? style,
+  }) => Row(
+    children: [
+      Flexible(
+        child: Text(text, style: style, overflow: TextOverflow.ellipsis),
+      ),
+      const SizedBox(width: 4),
+      Tooltip(
+        message: 'Tag: $tag',
+        child: const Icon(Icons.info_outline, size: 18),
+      ),
+    ],
+  );
+
   static String _timezoneDescription() {
     final localTime = DateTime.now();
     return 'Timezone: ${localTime.timeZoneName}';
@@ -194,20 +211,18 @@ class AppsTable extends StatelessWidget {
 
     Widget inner;
     if (state.kind == RowStateKind.ready && state.connectUrl != null) {
-      inner = width != null
-          ? Row(
-              children: [
-                Expanded(flex: 2, child: ConnectButton(url: state.connectUrl!)),
-                const SizedBox(width: 16),
-                Expanded(child: endButton),
-              ],
-            )
-          : Wrap(
+      final connectButton = ConnectButton(url: state.connectUrl!);
+      inner = width == null
+          ? Wrap(
               spacing: 12,
               runSpacing: 8,
+              children: [connectButton, endButton],
+            )
+          : Row(
+              spacing: 12,
               children: [
-                ConnectButton(url: state.connectUrl!),
-                endButton,
+                Expanded(flex: 3, child: connectButton),
+                Expanded(flex: 2, child: endButton),
               ],
             );
     } else if (state.kind == RowStateKind.checking ||
@@ -255,24 +270,15 @@ class AppsTable extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            repoDisplay,
-                            style: Theme.of(context).textTheme.titleMedium,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        Tooltip(
-                          message: 'Tag: $tag',
-                          child: const Icon(Icons.info_outline, size: 18),
-                        ),
-                      ],
+                    Text(
+                      repoDisplay,
+                      style: Theme.of(context).textTheme.titleMedium,
+                      overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 4),
-                    Text(
+                    _updatedLabel(
                       'Updated: ${_formatTimestamp(a.tagTimestamp)}',
+                      tag,
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                     const SizedBox(height: 4),
@@ -298,7 +304,7 @@ class AppsTable extends StatelessWidget {
           );
         }
 
-        const double actionsWidth = 260;
+        const double actionsWidth = 312;
 
         return SingleChildScrollView(
           scrollDirection: Axis.horizontal,
@@ -306,10 +312,18 @@ class AppsTable extends StatelessWidget {
             constraints: BoxConstraints(minWidth: constraints.maxWidth),
             child: DataTable(
               columnSpacing: 24,
+              dataRowMaxHeight: double.infinity,
               columns: [
                 const DataColumn(
                   label: SizedBox(width: 300, child: Text('Repository')),
                 ),
+                const DataColumn(
+                  label: SizedBox(width: actionsWidth, child: Text('Actions')),
+                ),
+                const DataColumn(
+                  label: SizedBox(width: 120, child: Text('Status')),
+                ),
+                const DataColumn(label: Text('Launches')),
                 DataColumn(
                   label: SizedBox(
                     width: 210,
@@ -325,13 +339,6 @@ class AppsTable extends StatelessWidget {
                     ),
                   ),
                 ),
-                const DataColumn(label: Text('Launches')),
-                const DataColumn(
-                  label: SizedBox(width: 120, child: Text('Status')),
-                ),
-                const DataColumn(
-                  label: SizedBox(width: actionsWidth, child: Text('Actions')),
-                ),
               ],
               rows: apps.map((final a) {
                 final tag = a.tag ?? 'latest';
@@ -346,37 +353,27 @@ class AppsTable extends StatelessWidget {
                     DataCell(
                       SizedBox(
                         width: 300,
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                repoDisplay,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            Tooltip(
-                              message: 'Tag: $tag',
-                              child: const Icon(Icons.info_outline, size: 18),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    DataCell(
-                      SizedBox(
-                        width: 210,
                         child: Text(
-                          _formatTimestamp(a.tagTimestamp),
+                          repoDisplay,
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
                     ),
-                    DataCell(Text(_formatLaunches(a))),
+                    DataCell(
+                      _buildAction(state, a, tag, width: actionsWidth),
+                    ),
                     DataCell(
                       SizedBox(width: 120, child: Text(_statusText(state))),
                     ),
+                    DataCell(Text(_formatLaunches(a))),
                     DataCell(
-                      _buildAction(state, a, tag, width: actionsWidth),
+                      SizedBox(
+                        width: 210,
+                        child: _updatedLabel(
+                          _formatTimestamp(a.tagTimestamp),
+                          tag,
+                        ),
+                      ),
                     ),
                   ],
                 );

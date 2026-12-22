@@ -149,7 +149,10 @@ void main() {
       expect(launches, 1);
     });
 
-    testWidgets('renders one row per app (wide layout)', (final tester) async {
+    testWidgets('renders app rows with actions next to the repository', (
+      final tester,
+    ) async {
+      final launchedRepos = <String>[];
       await tester.pumpWidget(
         MaterialApp(
           theme: BisonThemeData.dark(),
@@ -173,7 +176,9 @@ void main() {
                 ],
                 rowStateFor: (final repo, final tag) =>
                     const models.RowState(kind: models.RowStateKind.idle),
-                onLaunch: (final repo, final tag) async {},
+                onLaunch: (final repo, final tag) async {
+                  launchedRepos.add(repo);
+                },
                 onEnd: (final launchId, final repo, final tag) async {},
               ),
             ),
@@ -193,13 +198,40 @@ void main() {
       expect(launchesIndex, isNonNegative);
       expect((table.rows[0].cells[launchesIndex].child as Text).data, '2/3');
       expect((table.rows[1].cells[launchesIndex].child as Text).data, '—');
-      expect(find.textContaining('Sep'), findsOneWidget);
+      final timestamp = find.textContaining('Sep');
+      final tagInfo = find.byTooltip('Tag: latest');
+      expect(tester.getCenter(tagInfo).dy, tester.getCenter(timestamp).dy);
+      expect(
+        tester.getTopLeft(tagInfo).dx,
+        closeTo(tester.getTopRight(timestamp).dx + 4, 0.1),
+      );
       expect(find.byType(Tooltip), findsNWidgets(3));
-      expect(find.text('Launch'), findsNWidgets(2));
+      const headers = [
+        'Repository',
+        'Actions',
+        'Status',
+        'Launches',
+        'Updated',
+      ];
+      final positions = [
+        for (final header in headers) tester.getTopLeft(find.text(header)).dx,
+      ];
+      for (var i = 1; i < positions.length; i++) {
+        expect(positions[i], greaterThan(positions[i - 1]), reason: headers[i]);
+      }
+      final launchButtons = find.widgetWithText(FilledButton, 'Launch');
+      expect(launchButtons, findsNWidgets(2));
+      await tester.tap(launchButtons.at(1));
+      expect(launchedRepos, ['ap-python/bar']);
     });
 
-    testWidgets('shows Connect + End when row is ready', (final tester) async {
+    testWidgets('ready actions align with both edges of Launch', (
+      final tester,
+    ) async {
       models.RowState stateFor(final String repo, final String tag) {
+        if (repo == 'ap-python/bar') {
+          return const models.RowState(kind: models.RowStateKind.idle);
+        }
         return const models.RowState(
           kind: models.RowStateKind.ready,
           launchId: 'id1',
@@ -214,33 +246,43 @@ void main() {
           home: Scaffold(
             body: SizedBox(
               width: 1400,
-              child: MediaQuery(
-                data: const MediaQueryData(textScaler: TextScaler.linear(0.5)),
-                child: AppsTable(
-                  apps: [
-                    api.AppInfo(
-                      repo: 'ap-python/foo',
-                      tag: 'latest',
-                      allTags: const [],
-                      launchCapacity: const api.LaunchCapacity(
-                        occupiedSlots: 1,
-                        maxConcurrentLaunches: 1,
-                      ),
+              child: AppsTable(
+                apps: [
+                  api.AppInfo(
+                    repo: 'ap-python/foo',
+                    tag: 'latest',
+                    allTags: const [],
+                    launchCapacity: const api.LaunchCapacity(
+                      occupiedSlots: 1,
+                      maxConcurrentLaunches: 1,
                     ),
-                  ],
-                  rowStateFor: stateFor,
-                  onLaunch: (final repo, final tag) async {},
-                  onEnd: (final launchId, final repo, final tag) async {},
-                ),
+                  ),
+                  api.AppInfo(
+                    repo: 'ap-python/bar',
+                    tag: 'latest',
+                    allTags: const [],
+                  ),
+                ],
+                rowStateFor: stateFor,
+                onLaunch: (final repo, final tag) async {},
+                onEnd: (final launchId, final repo, final tag) async {},
               ),
             ),
           ),
         ),
       );
 
-      expect(find.text('Connect'), findsOneWidget);
-      expect(find.text('End'), findsOneWidget);
-      expect(find.text('Launch'), findsNothing);
+      final launch = tester.getRect(
+        find.widgetWithText(FilledButton, 'Launch'),
+      );
+      final connect = tester.getRect(
+        find.widgetWithText(FilledButton, 'Connect'),
+      );
+      final end = tester.getRect(find.widgetWithText(FilledButton, 'End'));
+      expect(connect.left, closeTo(launch.left, 0.1));
+      expect(end.right, closeTo(launch.right, 0.1));
+      expect(end.left - connect.right, closeTo(12, 0.1));
+      expect(connect.center.dy, closeTo(end.center.dy, 0.1));
     });
 
     testWidgets('shows End disabled when ending', (final tester) async {
@@ -320,9 +362,10 @@ void main() {
 
       expect(find.byType(DataTable), findsNothing);
       expect(find.text('foo'), findsOneWidget);
-      expect(find.text('Updated: —'), findsOneWidget);
+      final timestamp = find.text('Updated: —');
+      final tagInfo = find.byTooltip('Tag: latest');
+      expect(tester.getCenter(tagInfo).dy, tester.getCenter(timestamp).dy);
       expect(find.text('Launches: 0/1'), findsOneWidget);
-      expect(find.byType(Tooltip), findsOneWidget);
       expect(find.textContaining('Status:'), findsOneWidget);
       expect(find.text('Launch'), findsOneWidget);
     });

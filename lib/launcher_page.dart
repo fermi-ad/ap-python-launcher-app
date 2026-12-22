@@ -1,6 +1,11 @@
+/// The launcher screen and its controller lifecycle.
+library;
+
 import 'dart:async' show Future, unawaited;
 
+import 'package:ap_python_launcher_app/api_service.dart' show ApiService;
 import 'package:ap_python_launcher_app/config.dart' show Config;
+import 'package:ap_python_launcher_app/job_store.dart' show JobStore;
 import 'package:ap_python_launcher_app/launcher/controller.dart'
     show LauncherController;
 import 'package:ap_python_launcher_app/launcher/widgets.dart'
@@ -12,10 +17,21 @@ import 'package:flutter_controls_core/flutter_controls_core.dart'
 /// The main screen of the AP Python Launcher application.
 class LauncherPage extends StatefulWidget {
   /// Creates a [LauncherPage].
-  const LauncherPage({required this.config, super.key});
+  const LauncherPage({
+    required this.config,
+    this.apiService,
+    this.jobStore,
+    super.key,
+  });
 
   /// Runtime configuration passed down from `main`.
   final Config config;
+
+  /// Optional API implementation for previews and tests.
+  final ApiService? apiService;
+
+  /// Optional job storage for previews and tests.
+  final JobStore? jobStore;
 
   @override
   State<LauncherPage> createState() => _LauncherPageState();
@@ -24,6 +40,8 @@ class LauncherPage extends StatefulWidget {
 class _LauncherPageState extends State<LauncherPage> {
   late final LauncherController _controller = LauncherController(
     config: widget.config,
+    apiService: widget.apiService,
+    jobStore: widget.jobStore,
   );
 
   @override
