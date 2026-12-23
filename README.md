@@ -22,6 +22,17 @@ dart run tool/setup_git_hooks.dart
 flutter run -d web-server --web-port 14500
 ```
 
+## Preview with mock data
+
+Run Widgetbook without a launcher backend:
+
+```bash
+flutter run -d web-server --web-port 14500 -t lib/widgetbook.dart
+```
+
+Select **LauncherPage** to preview the whole page and try Refresh, Launch,
+and End with in-memory demo data. No real jobs are started or ended.
+
 ## Test
 
 ```bash

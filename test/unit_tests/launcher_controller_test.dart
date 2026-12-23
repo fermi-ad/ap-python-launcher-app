@@ -68,7 +68,7 @@ void main() {
       await c.refresh(notify.call);
 
       expect(c.apps.length, 2);
-      expect(c.statusText, 'Loaded 2 app(s)');
+      expect(c.statusText, 'Loaded 2 apps');
       expect(notify.count, greaterThan(0));
 
       expect(
@@ -79,6 +79,24 @@ void main() {
         c.rowStateFor('ap-python/bar', 'latest').kind,
         models.RowStateKind.idle,
       );
+    });
+
+    test('uses the singular only when one app is loaded', () async {
+      final fakeApi = FakeApiService();
+      final controller = LauncherController(
+        apiService: fakeApi,
+        jobStore: FakeJobStore(),
+      );
+      addTearDown(controller.dispose);
+
+      await controller.refresh(() {});
+      expect(controller.statusText, 'Loaded 0 apps');
+
+      fakeApi.apps = [
+        api.AppInfo(repo: 'ap-python/foo', tag: 'latest', allTags: const []),
+      ];
+      await controller.refresh(() {});
+      expect(controller.statusText, 'Loaded 1 app');
     });
 
     test('sets error status and launchJson on failure', () async {

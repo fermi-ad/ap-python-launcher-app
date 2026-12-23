@@ -1,10 +1,17 @@
+/// Presentation widgets for the launcher catalog and launch status.
+library;
+
+import 'dart:async' show Timer;
+
 import 'package:ap_python_launcher_app/api_service.dart' show AppInfo;
 import 'package:ap_python_launcher_app/connect/connect.dart' show openInNewTab;
 import 'package:ap_python_launcher_app/launcher/models.dart'
     show RowState, RowStateKind;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart'
+    show Clipboard, ClipboardData, PlatformException;
 import 'package:flutter_controls_core/flutter_controls_core.dart'
-    show BisonButton, BisonContext;
+    show BisonButton, BisonContext, BisonIconButton;
 import 'package:intl/intl.dart' show DateFormat;
 
 /// Displays a status message, rendering any embedded URL as a tappable link.
@@ -149,9 +156,43 @@ class AppsTable extends StatelessWidget {
         : DateFormat.yMMMd().add_jm().format(dateTime);
   }
 
+  static Widget _repositoryLabel(final String repo, {final TextStyle? style}) =>
+      Tooltip(
+        message: repo,
+        child: Text(
+          repo.replaceFirst(RegExp('^ap-python/'), ''),
+          style: style,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      );
+
+  static Widget _updatedLabel(
+    final String text,
+    final String tag, {
+    final TextStyle? style,
+  }) => Row(
+    children: [
+      Flexible(
+        child: Text(text, style: style, overflow: TextOverflow.ellipsis),
+      ),
+      const SizedBox(width: 4),
+      Tooltip(
+        message: 'Tag: $tag',
+        child: const Icon(Icons.info_outline, size: 18),
+      ),
+    ],
+  );
+
   static String _timezoneDescription() {
     final localTime = DateTime.now();
     return 'Timezone: ${localTime.timeZoneName}';
+  }
+
+  static String _formatLaunches(final AppInfo app) {
+    final capacity = app.launchCapacity;
+    if (capacity == null) return '—';
+    return '${capacity.occupiedSlots}/${capacity.maxConcurrentLaunches}';
   }
 
   static String _statusText(final RowState state) {
@@ -170,12 +211,39 @@ class AppsTable extends StatelessWidget {
     };
   }
 
+  static Widget _statusLabel(
+    final BuildContext context,
+    final RowState state, {
+    final bool showPrefix = false,
+    final TextStyle? style,
+  }) {
+    final text = Text(
+      '${showPrefix ? 'Status: ' : ''}${_statusText(state)}',
+      style: style,
+    );
+    final url = state.connectUrl;
+    if (state.kind != RowStateKind.ready || url == null) return text;
+
+    return Row(
+      spacing: context.bison.spacing.tinySpacing,
+      children: [
+        Flexible(child: text),
+        _CopyUrlButton(key: ValueKey(url), url: url),
+      ],
+    );
+  }
+
   Widget _buildAction(
+    final BuildContext context,
     final RowState state,
-    final String repo,
+    final AppInfo app,
     final String tag, {
     final double? width,
   }) {
+    final repo = app.repo;
+    final connectUrl = state.kind == RowStateKind.ready
+        ? state.connectUrl
+        : null;
     final endButton = EndButton(
       onPressed: (state.kind == RowStateKind.ending || state.launchId == null)
           ? null
@@ -183,30 +251,54 @@ class AppsTable extends StatelessWidget {
     );
 
     Widget inner;
-    if (state.kind == RowStateKind.ready && state.connectUrl != null) {
-      inner = width != null
-          ? Row(
-              children: [
-                Expanded(flex: 2, child: ConnectButton(url: state.connectUrl!)),
-                const SizedBox(width: 16),
-                Expanded(child: endButton),
-              ],
-            )
-          : Wrap(
-              spacing: 12,
-              runSpacing: 8,
-              children: [
-                ConnectButton(url: state.connectUrl!),
-                endButton,
-              ],
-            );
+    if (connectUrl != null) {
+      final connectButton = ConnectButton(url: connectUrl);
+      final spacing = context.bison.spacing;
+      if (width == null) {
+        inner = Wrap(
+          spacing: spacing.xSmallSpacing,
+          runSpacing: spacing.tinySpacing,
+          children: [connectButton, endButton],
+        );
+      } else {
+        final theme = Theme.of(context);
+        inner = Theme(
+          data: theme.copyWith(
+            extensions: [
+              ...theme.extensions.values.where(
+                (final extension) => extension.type != spacing.type,
+              ),
+              spacing.copyWith(smallSpacing: spacing.microSpacing),
+            ],
+          ),
+          child: Row(
+            spacing: spacing.xSmallSpacing,
+            children: [
+              Expanded(child: connectButton),
+              SizedBox(width: 80, child: endButton),
+            ],
+          ),
+        );
+      }
     } else if (state.kind == RowStateKind.checking ||
         state.kind == RowStateKind.pending ||
         state.kind == RowStateKind.running ||
         state.kind == RowStateKind.ending) {
       inner = endButton;
     } else {
-      inner = LaunchButton(onPressed: () => onLaunch(repo, tag));
+      final capacity = app.launchCapacity;
+      final atLimit =
+          capacity != null &&
+          capacity.occupiedSlots >= capacity.maxConcurrentLaunches;
+      final launchButton = LaunchButton(
+        onPressed: atLimit ? null : () => onLaunch(repo, tag),
+      );
+      inner = atLimit
+          ? Tooltip(
+              message: 'Maximum concurrent launches reached',
+              child: launchButton,
+            )
+          : launchButton;
     }
 
     return width != null ? SizedBox(width: width, child: inner) : inner;
@@ -214,54 +306,64 @@ class AppsTable extends StatelessWidget {
 
   @override
   Widget build(final BuildContext context) {
+    const double minRepositoryWidth = 144;
+    const double maxRepositoryWidth = 240;
+    const double minActionsWidth = 228;
+    const double maxActionsWidth = 250;
+    const double statusWidth = 120;
+    const double launchesWidth = 120;
+    const double updatedWidth = 210;
+    const double columnSpacing = 24;
+    const double horizontalMargin = 24;
+    const fixedTableWidth =
+        statusWidth +
+        launchesWidth +
+        updatedWidth +
+        4 * columnSpacing +
+        2 * horizontalMargin;
+
     return LayoutBuilder(
       builder: (final context, final constraints) {
-        final isNarrow = constraints.maxWidth < 720;
+        final flexibleWidth = constraints.maxWidth - fixedTableWidth;
+        final isNarrow = flexibleWidth < minRepositoryWidth + minActionsWidth;
 
         if (isNarrow) {
           return Column(
             children: apps.map((final a) {
               final tag = a.tag ?? 'latest';
               final state = rowStateFor(a.repo, tag);
-              final repoDisplay = a.repo.replaceFirst(
-                RegExp('^ap-python/'),
-                '',
-              );
 
               return Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            repoDisplay,
-                            style: Theme.of(context).textTheme.titleMedium,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        Tooltip(
-                          message: 'Tag: $tag',
-                          child: const Icon(Icons.info_outline, size: 18),
-                        ),
-                      ],
+                    _repositoryLabel(
+                      a.repo,
+                      style: Theme.of(context).textTheme.titleMedium,
                     ),
                     const SizedBox(height: 4),
-                    Text(
+                    _updatedLabel(
                       'Updated: ${_formatTimestamp(a.tagTimestamp)}',
+                      tag,
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Status: ${_statusText(state)}',
+                      'Launches: ${_formatLaunches(a)}',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 4),
+                    _statusLabel(
+                      context,
+                      state,
+                      showPrefix: true,
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                     const SizedBox(height: 8),
                     Align(
                       alignment: Alignment.centerLeft,
-                      child: _buildAction(state, a.repo, tag),
+                      child: _buildAction(context, state, a, tag),
                     ),
                     const Divider(height: 24),
                   ],
@@ -271,21 +373,47 @@ class AppsTable extends StatelessWidget {
           );
         }
 
-        const double actionsWidth = 260;
-
+        final repositoryWidth = (flexibleWidth - maxActionsWidth).clamp(
+          minRepositoryWidth,
+          maxRepositoryWidth,
+        );
+        final actionsWidth = (flexibleWidth - repositoryWidth).clamp(
+          minActionsWidth,
+          maxActionsWidth,
+        );
         return SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: ConstrainedBox(
             constraints: BoxConstraints(minWidth: constraints.maxWidth),
             child: DataTable(
-              columnSpacing: 24,
+              columnSpacing: columnSpacing,
+              horizontalMargin: horizontalMargin,
+              dataRowMaxHeight: double.infinity,
               columns: [
-                const DataColumn(
-                  label: SizedBox(width: 300, child: Text('Repository')),
+                DataColumn(
+                  label: SizedBox(
+                    width: repositoryWidth,
+                    child: const Text('Repository'),
+                  ),
                 ),
                 DataColumn(
                   label: SizedBox(
-                    width: 210,
+                    width: actionsWidth,
+                    child: const Text('Actions'),
+                  ),
+                ),
+                const DataColumn(
+                  label: SizedBox(width: statusWidth, child: Text('Status')),
+                ),
+                const DataColumn(
+                  label: SizedBox(
+                    width: launchesWidth,
+                    child: Text('Launches'),
+                  ),
+                ),
+                DataColumn(
+                  label: SizedBox(
+                    width: updatedWidth,
                     child: Row(
                       children: [
                         const Text('Updated'),
@@ -298,56 +426,42 @@ class AppsTable extends StatelessWidget {
                     ),
                   ),
                 ),
-                const DataColumn(
-                  label: SizedBox(width: 120, child: Text('Status')),
-                ),
-                const DataColumn(
-                  label: SizedBox(width: actionsWidth, child: Text('Actions')),
-                ),
               ],
               rows: apps.map((final a) {
                 final tag = a.tag ?? 'latest';
                 final state = rowStateFor(a.repo, tag);
-                final repoDisplay = a.repo.replaceFirst(
-                  RegExp('^ap-python/'),
-                  '',
-                );
 
                 return DataRow(
                   cells: [
                     DataCell(
                       SizedBox(
-                        width: 300,
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                repoDisplay,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            Tooltip(
-                              message: 'Tag: $tag',
-                              child: const Icon(Icons.info_outline, size: 18),
-                            ),
-                          ],
-                        ),
+                        width: repositoryWidth,
+                        child: _repositoryLabel(a.repo),
+                      ),
+                    ),
+                    DataCell(
+                      _buildAction(context, state, a, tag, width: actionsWidth),
+                    ),
+                    DataCell(
+                      SizedBox(
+                        width: statusWidth,
+                        child: _statusLabel(context, state),
                       ),
                     ),
                     DataCell(
                       SizedBox(
-                        width: 210,
-                        child: Text(
-                          _formatTimestamp(a.tagTimestamp),
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                        width: launchesWidth,
+                        child: Text(_formatLaunches(a)),
                       ),
                     ),
                     DataCell(
-                      SizedBox(width: 120, child: Text(_statusText(state))),
-                    ),
-                    DataCell(
-                      _buildAction(state, a.repo, tag, width: actionsWidth),
+                      SizedBox(
+                        width: updatedWidth,
+                        child: _updatedLabel(
+                          _formatTimestamp(a.tagTimestamp),
+                          tag,
+                        ),
+                      ),
                     ),
                   ],
                 );
@@ -360,13 +474,57 @@ class AppsTable extends StatelessWidget {
   }
 }
 
+class _CopyUrlButton extends StatefulWidget {
+  const _CopyUrlButton({required this.url, super.key});
+
+  final String url;
+
+  @override
+  State<_CopyUrlButton> createState() => _CopyUrlButtonState();
+}
+
+class _CopyUrlButtonState extends State<_CopyUrlButton> {
+  Timer? _resetTimer;
+  bool _copied = false;
+
+  Future<void> _copy() async {
+    try {
+      await Clipboard.setData(ClipboardData(text: widget.url));
+    } on PlatformException {
+      return;
+    }
+    if (!mounted) return;
+
+    _resetTimer?.cancel();
+    setState(() => _copied = true);
+    _resetTimer = Timer(const Duration(seconds: 1), () {
+      setState(() => _copied = false);
+    });
+  }
+
+  @override
+  void dispose() {
+    _resetTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(final BuildContext context) => Tooltip(
+    message: 'Copy URL to clipboard',
+    child: BisonIconButton.smallGhost(
+      icon: Icon(_copied ? Icons.check : Icons.content_copy, size: 16),
+      onPressed: _copy,
+    ),
+  );
+}
+
 /// A button that triggers a launch action.
 class LaunchButton extends StatelessWidget {
   /// Creates a [LaunchButton] with the given [onPressed] callback.
   const LaunchButton({required this.onPressed, super.key});
 
-  /// Called when the button is tapped.
-  final VoidCallback onPressed;
+  /// Called when the button is tapped, or `null` to disable the button.
+  final VoidCallback? onPressed;
 
   @override
   Widget build(final BuildContext context) {
@@ -414,10 +572,13 @@ class ConnectButton extends StatelessWidget {
       data: Theme.of(context).copyWith(
         colorScheme: Theme.of(context).colorScheme.copyWith(primary: success),
       ),
-      child: BisonButton.filled(
-        buttonLabel: 'Connect',
-        leftIcon: const Icon(Icons.open_in_new),
-        onPressed: () => openInNewTab(url),
+      child: Tooltip(
+        message: url,
+        child: BisonButton.filled(
+          buttonLabel: 'Connect',
+          leftIcon: const Icon(Icons.open_in_new),
+          onPressed: () => openInNewTab(url),
+        ),
       ),
     );
   }

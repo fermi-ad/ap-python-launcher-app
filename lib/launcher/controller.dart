@@ -138,7 +138,9 @@ class LauncherController {
       };
       await restoreJobs(currentTags, notify);
 
-      _setStatus('Loaded ${loaded.length} app(s)', notify);
+      final count = loaded.length;
+      final noun = count == 1 ? 'app' : 'apps';
+      _setStatus('Loaded $count $noun', notify);
     } on Exception catch (e) {
       _setStatus('Refresh failed', notify);
       _setLaunchJson({'error': e.toString()}, notify);
