@@ -242,7 +242,21 @@ void main() {
       );
       expect(tableScroll.position.maxScrollExtent, 0);
 
-      await tester.binding.setSurfaceSize(const Size(1103, 600));
+      final wideRepositoryWidth = tester.getSize(repositoryName).width;
+      final wideActionWidth = tester.getSize(launchButtons.first).width;
+      await tester.binding.setSurfaceSize(const Size(966, 600));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getSize(repositoryName).width,
+        lessThan(wideRepositoryWidth),
+      );
+      expect(
+        tester.getSize(launchButtons.first).width,
+        lessThan(wideActionWidth),
+      );
+      expect(tableScroll.position.maxScrollExtent, 0);
+
+      await tester.binding.setSurfaceSize(const Size(965, 600));
       await tester.pumpAndSettle();
       expect(find.byType(DataTable), findsNothing);
       expect(find.textContaining('Updated:'), findsNWidgets(2));
@@ -356,10 +370,14 @@ void main() {
       );
       await mouse.removePointer();
 
-      await tester.binding.setSurfaceSize(const Size(1104, 600));
+      await tester.binding.setSurfaceSize(const Size(966, 600));
       await tester.pumpAndSettle();
-      expect(find.byIcon(Icons.open_in_new), findsOneWidget);
-      expect(find.byIcon(Icons.delete_outline), findsOneWidget);
+      expect(find.byType(DataTable), findsOneWidget);
+      expect(tester.widget<Icon>(find.byIcon(Icons.open_in_new)).size, isNull);
+      expect(
+        tester.widget<Icon>(find.byIcon(Icons.delete_outline)).size,
+        isNull,
+      );
     });
 
     testWidgets('shows End disabled when ending', (final tester) async {

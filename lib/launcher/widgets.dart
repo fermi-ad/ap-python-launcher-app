@@ -234,6 +234,7 @@ class AppsTable extends StatelessWidget {
   }
 
   Widget _buildAction(
+    final BuildContext context,
     final RowState state,
     final AppInfo app,
     final String tag, {
@@ -252,19 +253,33 @@ class AppsTable extends StatelessWidget {
     Widget inner;
     if (connectUrl != null) {
       final connectButton = ConnectButton(url: connectUrl);
-      inner = width == null
-          ? Wrap(
-              spacing: 12,
-              runSpacing: 8,
-              children: [connectButton, endButton],
-            )
-          : Row(
-              spacing: 12,
-              children: [
-                Expanded(child: connectButton),
-                SizedBox(width: 101, child: endButton),
-              ],
-            );
+      final spacing = context.bison.spacing;
+      if (width == null) {
+        inner = Wrap(
+          spacing: spacing.xSmallSpacing,
+          runSpacing: spacing.tinySpacing,
+          children: [connectButton, endButton],
+        );
+      } else {
+        final theme = Theme.of(context);
+        inner = Theme(
+          data: theme.copyWith(
+            extensions: [
+              ...theme.extensions.values.where(
+                (final extension) => extension.type != spacing.type,
+              ),
+              spacing.copyWith(smallSpacing: spacing.microSpacing),
+            ],
+          ),
+          child: Row(
+            spacing: spacing.xSmallSpacing,
+            children: [
+              Expanded(child: connectButton),
+              SizedBox(width: 80, child: endButton),
+            ],
+          ),
+        );
+      }
     } else if (state.kind == RowStateKind.checking ||
         state.kind == RowStateKind.pending ||
         state.kind == RowStateKind.running ||
@@ -291,16 +306,16 @@ class AppsTable extends StatelessWidget {
 
   @override
   Widget build(final BuildContext context) {
-    const double repositoryWidth = 240;
-    const double actionsWidth = 270;
+    const double minRepositoryWidth = 144;
+    const double maxRepositoryWidth = 240;
+    const double minActionsWidth = 228;
+    const double maxActionsWidth = 250;
     const double statusWidth = 120;
     const double launchesWidth = 120;
     const double updatedWidth = 210;
     const double columnSpacing = 24;
     const double horizontalMargin = 24;
-    const minTableWidth =
-        repositoryWidth +
-        actionsWidth +
+    const fixedTableWidth =
         statusWidth +
         launchesWidth +
         updatedWidth +
@@ -309,7 +324,8 @@ class AppsTable extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (final context, final constraints) {
-        final isNarrow = constraints.maxWidth < minTableWidth;
+        final flexibleWidth = constraints.maxWidth - fixedTableWidth;
+        final isNarrow = flexibleWidth < minRepositoryWidth + minActionsWidth;
 
         if (isNarrow) {
           return Column(
@@ -347,7 +363,7 @@ class AppsTable extends StatelessWidget {
                     const SizedBox(height: 8),
                     Align(
                       alignment: Alignment.centerLeft,
-                      child: _buildAction(state, a, tag),
+                      child: _buildAction(context, state, a, tag),
                     ),
                     const Divider(height: 24),
                   ],
@@ -357,6 +373,14 @@ class AppsTable extends StatelessWidget {
           );
         }
 
+        final repositoryWidth = (flexibleWidth - maxActionsWidth).clamp(
+          minRepositoryWidth,
+          maxRepositoryWidth,
+        );
+        final actionsWidth = (flexibleWidth - repositoryWidth).clamp(
+          minActionsWidth,
+          maxActionsWidth,
+        );
         return SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: ConstrainedBox(
@@ -366,14 +390,17 @@ class AppsTable extends StatelessWidget {
               horizontalMargin: horizontalMargin,
               dataRowMaxHeight: double.infinity,
               columns: [
-                const DataColumn(
+                DataColumn(
                   label: SizedBox(
                     width: repositoryWidth,
-                    child: Text('Repository'),
+                    child: const Text('Repository'),
                   ),
                 ),
-                const DataColumn(
-                  label: SizedBox(width: actionsWidth, child: Text('Actions')),
+                DataColumn(
+                  label: SizedBox(
+                    width: actionsWidth,
+                    child: const Text('Actions'),
+                  ),
                 ),
                 const DataColumn(
                   label: SizedBox(width: statusWidth, child: Text('Status')),
@@ -413,7 +440,7 @@ class AppsTable extends StatelessWidget {
                       ),
                     ),
                     DataCell(
-                      _buildAction(state, a, tag, width: actionsWidth),
+                      _buildAction(context, state, a, tag, width: actionsWidth),
                     ),
                     DataCell(
                       SizedBox(
