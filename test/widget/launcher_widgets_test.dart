@@ -341,7 +341,8 @@ void main() {
         () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
       );
 
-      final copy = find.byTooltip('Copy URL to clipboard');
+      const copyTooltip = 'Copy URL to clipboard:\nhttp://host:80/';
+      final copy = find.byTooltip(copyTooltip);
       final ready = find.text('Ready');
       expect(
         tester.getCenter(copy).dy,
@@ -353,7 +354,7 @@ void main() {
       );
       await mouse.moveTo(tester.getCenter(copy));
       await tester.pumpAndSettle();
-      expect(find.text('Copy URL to clipboard'), findsOneWidget);
+      expect(find.text(copyTooltip), findsOneWidget);
       await tester.tap(copy);
       expect(copiedValues, [
         {'text': 'http://host:80/'},

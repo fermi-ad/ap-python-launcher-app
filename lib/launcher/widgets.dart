@@ -510,7 +510,7 @@ class _CopyUrlButtonState extends State<_CopyUrlButton> {
 
   @override
   Widget build(final BuildContext context) => Tooltip(
-    message: 'Copy URL to clipboard',
+    message: 'Copy URL to clipboard:\n${widget.url}',
     child: BisonIconButton.smallGhost(
       icon: Icon(_copied ? Icons.check : Icons.content_copy, size: 16),
       onPressed: _copy,
