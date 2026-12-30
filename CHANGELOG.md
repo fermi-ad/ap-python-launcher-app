@@ -1,11 +1,10 @@
 # Changelog
 
-All notable changes to AP Python Launcher will be documented in this file.
+All notable changes to AP Python Launcher app will be documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
-Historical dates reflect when the corresponding version bumps merged into `main`.
 
-## [Unreleased]
+## 2.2.0 - 2026-12-30
 
 ### Added
 
