@@ -499,6 +499,39 @@ void main() {
     });
   });
 
+  test('refreshes capacity when a tracked launch completes', () async {
+    const repo = 'ap-python/foo';
+    api.AppInfo app(final int occupied) => api.AppInfo(
+      repo: repo,
+      tag: 'latest',
+      allTags: const [],
+      launchCapacity: api.LaunchCapacity(
+        occupiedSlots: occupied,
+        maxConcurrentLaunches: 1,
+      ),
+    );
+    final fakeApi = FakeApiService()..apps = [app(1)];
+    final controller = LauncherController(
+      apiService: fakeApi,
+      jobStore: FakeJobStore(),
+    );
+    addTearDown(controller.dispose);
+    await controller.refresh(() {});
+    expect(controller.apps.single.launchCapacity?.occupiedSlots, 1);
+
+    fakeApi
+      ..apps = [app(0)]
+      ..launchResponse = api.LaunchResponse.fromJson({'launchId': 'done'})
+      ..launchStatuses['done'] = api.LaunchStatus.fromJson({
+        'launchId': 'done',
+        'status': 'Succeeded',
+      });
+    await controller.launch(repo, 'latest', () {});
+    await pumpMicrotasks();
+    expect(controller.apps.single.launchCapacity?.occupiedSlots, 0);
+    expect(controller.statusText, 'Job Succeeded; access cleaned up');
+  });
+
   group('LauncherController.end', () {
     test('stops background polling before end polling begins', () async {
       final fakeApi = FakeApiService()

@@ -1,3 +1,6 @@
+/// Polls tracked launches and reports lifecycle changes to the controller.
+library;
+
 import 'dart:async' show Future, Timer, unawaited;
 
 import 'package:ap_python_launcher_app/api_service.dart' as api;
@@ -16,6 +19,7 @@ class LauncherPoller {
     required this._onStatus,
     this._onLaunchJson,
     this._onFailure,
+    this._onFinished,
   }) : _api = apiService,
        _jobs = jobStore;
 
@@ -28,6 +32,7 @@ class LauncherPoller {
   _onLaunchJson;
   final void Function(String repo, String message, void Function() notify)?
   _onFailure;
+  final void Function(void Function() notify)? _onFinished;
 
   final Map<String, _TrackedJob> _trackedJobs = {};
 
@@ -93,6 +98,7 @@ class LauncherPoller {
         for (final status in statuses) status.launchId: status,
       };
 
+      void Function()? notifyFinished;
       for (final entry in entries) {
         final launchId = entry.key;
         final tracked = entry.value;
@@ -106,11 +112,16 @@ class LauncherPoller {
             const RowState(kind: RowStateKind.idle),
           );
           stopTracking(launchId);
+          tracked.notify();
+          notifyFinished = tracked.notify;
           continue;
         }
 
-        await _applyPolledStatus(launchId, tracked, status);
+        if (await _applyPolledStatus(launchId, tracked, status)) {
+          notifyFinished = tracked.notify;
+        }
       }
+      if (notifyFinished != null) _onFinished?.call(notifyFinished);
     } on Exception {
       for (final entry in entries) {
         final tracked = entry.value;
@@ -128,7 +139,7 @@ class LauncherPoller {
     }
   }
 
-  Future<void> _applyPolledStatus(
+  Future<bool> _applyPolledStatus(
     final String launchId,
     final _TrackedJob tracked,
     final api.LaunchStatus st,
@@ -141,7 +152,8 @@ class LauncherPoller {
         const RowState(kind: RowStateKind.idle),
       );
       stopTracking(launchId);
-      return;
+      tracked.notify();
+      return true;
     }
 
     if (tracked.updateLaunchJson) {
@@ -158,7 +170,7 @@ class LauncherPoller {
       );
       _onFailure?.call(tracked.repo, st.failureMessage, tracked.notify);
       _onStatus('Launch failed', tracked.notify);
-      return;
+      return true;
     }
 
     final url = st.access.url;
@@ -176,7 +188,7 @@ class LauncherPoller {
         ),
       );
       tracked.updateLaunchJson = false;
-      return;
+      return false;
     }
 
     if (st.status == 'Succeeded') {
@@ -188,7 +200,8 @@ class LauncherPoller {
         const RowState(kind: RowStateKind.idle),
       );
       stopTracking(launchId);
-      return;
+      tracked.notify();
+      return true;
     }
 
     final isPending =
@@ -203,6 +216,7 @@ class LauncherPoller {
       ),
     );
     _onStatus('Waiting for container...', tracked.notify);
+    return false;
   }
 }
 

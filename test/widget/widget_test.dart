@@ -1,3 +1,5 @@
+import 'package:ap_python_launcher_app/api_service.dart'
+    show AppInfo, LaunchCapacity;
 import 'package:ap_python_launcher_app/config.dart' show Config;
 import 'package:ap_python_launcher_app/launcher_page.dart' show LauncherPage;
 import 'package:ap_python_launcher_app/main.dart' show ApPythonLauncherApp;
@@ -13,6 +15,7 @@ void main() {
   testWidgets('App builds', (final tester) async {
     await tester.pumpWidget(const ApPythonLauncherApp(config: Config.defaults));
     expect(find.text('AP Python Launcher'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets('launcher scrolls vertically from both page edges', (
@@ -41,5 +44,63 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.getTopLeft(header).dy, lessThan(previousY));
     }
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('polls capacity every ten seconds only while visible', (
+    final tester,
+  ) async {
+    AppInfo app(final int occupied, final String tag) => AppInfo(
+      repo: 'ap-python/demo',
+      tag: tag,
+      allTags: [tag],
+      launchCapacity: LaunchCapacity(
+        occupiedSlots: occupied,
+        maxConcurrentLaunches: 1,
+      ),
+    );
+    final api = FakeApiService()..apps = [app(1, 'original')];
+    final binding = tester.binding
+      ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    addTearDown(() {
+      if (binding.lifecycleState == AppLifecycleState.hidden) {
+        binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      }
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: BisonThemeData.dark(),
+        home: LauncherPage(
+          config: Config.defaults,
+          apiService: api,
+          jobStore: FakeJobStore(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final launch = find.widgetWithText(FilledButton, 'Launch');
+    expect(tester.widget<FilledButton>(launch).onPressed, isNull);
+
+    api.apps = [app(0, 'new')];
+    await tester.pump(const Duration(seconds: 9));
+    expect(tester.widget<FilledButton>(launch).onPressed, isNull);
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.widget<FilledButton>(launch).onPressed, isNotNull);
+    expect(find.byTooltip('Tag: original'), findsOneWidget);
+    expect(find.text('Loaded 1 app'), findsOneWidget);
+
+    binding
+      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    api.apps = [app(1, 'new')];
+    await tester.pump(const Duration(seconds: 10));
+    expect(tester.widget<FilledButton>(launch).onPressed, isNotNull);
+    binding
+      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump(const Duration(seconds: 10));
+    expect(tester.widget<FilledButton>(launch).onPressed, isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 }

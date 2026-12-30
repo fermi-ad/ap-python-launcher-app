@@ -36,6 +36,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Job ended'), findsOneWidget);
     expect(find.text('Connect'), findsOneWidget);
+    expect(find.textContaining('2/5'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'End'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('1/5'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
   });

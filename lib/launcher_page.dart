@@ -1,7 +1,7 @@
 /// The launcher screen and its controller lifecycle.
 library;
 
-import 'dart:async' show Future, unawaited;
+import 'dart:async' show Future, Timer, unawaited;
 
 import 'package:ap_python_launcher_app/api_service.dart' show ApiService;
 import 'package:ap_python_launcher_app/config.dart' show Config;
@@ -37,7 +37,11 @@ class LauncherPage extends StatefulWidget {
   State<LauncherPage> createState() => _LauncherPageState();
 }
 
-class _LauncherPageState extends State<LauncherPage> {
+class _LauncherPageState extends State<LauncherPage>
+    with WidgetsBindingObserver {
+  static const _capacityPollInterval = Duration(seconds: 10);
+  Timer? _capacityTimer;
+
   late final LauncherController _controller = LauncherController(
     config: widget.config,
     apiService: widget.apiService,
@@ -47,11 +51,33 @@ class _LauncherPageState extends State<LauncherPage> {
   @override
   void initState() {
     super.initState();
+    final binding = WidgetsBinding.instance..addObserver(this);
     unawaited(_controller.refresh(_notify));
+    _updateCapacityPolling(binding.lifecycleState);
+  }
+
+  @override
+  void didChangeAppLifecycleState(final AppLifecycleState state) {
+    _updateCapacityPolling(state);
+  }
+
+  void _updateCapacityPolling(final AppLifecycleState? state) {
+    if (state == null ||
+        state == AppLifecycleState.resumed ||
+        state == AppLifecycleState.inactive) {
+      _capacityTimer ??= Timer.periodic(_capacityPollInterval, (final _) {
+        unawaited(_controller.refreshCapacity(_notify));
+      });
+    } else {
+      _capacityTimer?.cancel();
+      _capacityTimer = null;
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _capacityTimer?.cancel();
     _controller.dispose();
     super.dispose();
   }
