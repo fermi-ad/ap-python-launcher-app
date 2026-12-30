@@ -1,8 +1,5 @@
-FVM          ?= ./.fvm/flutter_sdk/bin/
-DEV_IMAGE    ?= ap-python-launcher-app:dev
-DEV_PORT     ?= 8080
-API_BASE_URL ?= http://localhost:8000/
-.PHONY: help test lint build docker-build docker-run harbor-push
+FVM ?= ./.fvm/flutter_sdk/bin/
+.PHONY: help test lint build harbor-push
 
 help:
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | \
@@ -20,16 +17,6 @@ lint: ## Run flutter analyze and dart analyze, which have slightly different cov
 build: ## Build Flutter web frontend
 	$(FVM)flutter pub get
 	$(FVM)flutter build web --wasm --no-web-resources-cdn
-
-docker-build: ## Build the dev Docker image
-	docker build -t $(DEV_IMAGE) .
-
-docker-run: ## Run the dev container (flutter run web-server on DEV_PORT)
-	docker run --rm -it \
-	  -p $(DEV_PORT):8080 \
-	  -e API_BASE_URL=$(API_BASE_URL) \
-	  -v "$(PWD):/app" \
-	  $(DEV_IMAGE)
 
 harbor-push: HARBOR_IMAGE := adregistry.fnal.gov/test/ap-python-launcher-app
 harbor-push: HARBOR_IMAGE_TAG := $(HARBOR_IMAGE):$(HARBOR_TAG)
