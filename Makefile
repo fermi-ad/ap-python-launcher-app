@@ -1,5 +1,5 @@
 FVM ?= ./.fvm/flutter_sdk/bin/
-.PHONY: help test lint build harbor-push
+.PHONY: help test lint build widgetbook harbor-push
 
 help:
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | \
@@ -17,6 +17,9 @@ lint: ## Run flutter analyze and dart analyze, which have slightly different cov
 build: ## Build Flutter web frontend
 	$(FVM)flutter pub get
 	$(FVM)flutter build web --wasm --no-web-resources-cdn
+
+widgetbook: ## Run the Widgetbook preview on port 14500
+	$(FVM)flutter run -d web-server --web-port 14500 -t lib/widgetbook.dart
 
 harbor-push: HARBOR_IMAGE := adregistry.fnal.gov/test/ap-python-launcher-app
 harbor-push: HARBOR_IMAGE_TAG := $(HARBOR_IMAGE):$(HARBOR_TAG)
