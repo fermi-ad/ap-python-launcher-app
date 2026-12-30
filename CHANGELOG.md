@@ -17,6 +17,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Move Actions next to Repository, keep all columns visible before switching to compact cards, and show full repository names on hover.
 - Place the image tag tooltip next to the Updated timestamp, name the app in reachability messages, and pluralize the loaded-app count.
+- Update the web bootstrap cache key for version `2.2.0` so browsers request the new bootstrap script.
 
 ### Fixed
 
@@ -24,7 +25,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Removed
 
-- Remove the frontend Docker test harness and its `docker-build` and `docker-run` Make targets. Use Widgetbook for local UI previews.
+- Remove the frontend Docker test harness and its `docker-build` and `docker-run` Make targets. Use Widgetbook for mock UI previews or run Flutter directly against a backend.
 
 ## 2.1.0 - 2026-10-26
 
