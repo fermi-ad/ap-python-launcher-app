@@ -1,3 +1,6 @@
+/// HTTP client and response models for the AP Python Launcher service.
+library;
+
 import 'dart:convert' show jsonDecode, jsonEncode;
 
 import 'package:http/http.dart' show Client, Request, Response;
@@ -49,6 +52,7 @@ class AppInfo {
     required this.tag,
     required this.allTags,
     this.tagTimestamp,
+    this.launchCapacity,
   });
 
   /// Deserializes an [AppInfo] from a JSON map.
@@ -59,6 +63,7 @@ class AppInfo {
       allTags:
           (json['allTags'] as List?)?.whereType<String>().toList() ?? const [],
       tagTimestamp: json['tagTimestamp'] as String?,
+      launchCapacity: LaunchCapacity.fromJson(json['launchCapacity']),
     );
   }
 
@@ -73,6 +78,38 @@ class AppInfo {
 
   /// All available tags for this app.
   final List<String> allTags;
+
+  /// Per-app capacity snapshot, if reported by the service.
+  final LaunchCapacity? launchCapacity;
+}
+
+/// An app's launch capacity at the time of a catalog request.
+class LaunchCapacity {
+  /// Creates a capacity snapshot.
+  const LaunchCapacity({
+    required this.occupiedSlots,
+    required this.maxConcurrentLaunches,
+  });
+
+  /// Reads capacity if both values are present and valid.
+  static LaunchCapacity? fromJson(final Object? json) {
+    if (json case {
+      'occupiedSlots': final int occupiedSlots,
+      'maxConcurrentLaunches': final int maxConcurrentLaunches,
+    } when occupiedSlots >= 0 && maxConcurrentLaunches > 0) {
+      return LaunchCapacity(
+        occupiedSlots: occupiedSlots,
+        maxConcurrentLaunches: maxConcurrentLaunches,
+      );
+    }
+    return null;
+  }
+
+  /// The number of launches counted toward the app's limit.
+  final int occupiedSlots;
+
+  /// The configured concurrent launch limit for this app.
+  final int maxConcurrentLaunches;
 }
 
 /// Access information for a running launch, including its status and URL.

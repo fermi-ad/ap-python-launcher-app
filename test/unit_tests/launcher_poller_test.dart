@@ -74,7 +74,7 @@ void main() {
       final st = rowStates['ap-python/foo:latest'];
       expect(st?.kind, models.RowStateKind.ready);
       expect(st?.connectUrl, 'http://host:80/');
-      expect(statusText, contains('App is reachable'));
+      expect(statusText, 'foo is reachable: http://host:80/');
 
       poller.dispose();
     });

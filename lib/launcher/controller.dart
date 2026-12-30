@@ -1,4 +1,4 @@
-import 'dart:async' show Future;
+import 'dart:async' show Future, unawaited;
 import 'dart:convert' show JsonEncoder;
 
 import 'package:ap_python_launcher_app/api_service.dart' as api;
@@ -44,7 +44,7 @@ class LauncherController {
   /// and returning the row to idle.
   final Duration endTimeout;
 
-  /// The current list of available apps, updated by [refresh].
+  /// The current app catalog, including its latest available capacity.
   List<api.AppInfo> apps = const [];
 
   /// A human-readable status message for display in the UI.
@@ -55,6 +55,8 @@ class LauncherController {
 
   final Map<String, RowState> _rowStates = {};
   String? _launchJsonTrackingId;
+  Future<List<api.AppInfo>>? _catalogRequest;
+  bool _disposed = false;
 
   late final LauncherPoller _poller = LauncherPoller(
     apiService: _api,
@@ -65,6 +67,9 @@ class LauncherController {
     onStatus: _setStatus,
     onLaunchJson: _setLaunchJsonFromStatus,
     onFailure: _setLaunchFailure,
+    onFinished: (final notify) {
+      unawaited(_refreshCapacityAfterFinish(notify));
+    },
   );
 
   void _setLaunchFailure(
@@ -85,6 +90,7 @@ class LauncherController {
 
   /// Stops all active polling and releases resources.
   void dispose() {
+    _disposed = true;
     _poller.dispose();
   }
 
@@ -116,13 +122,59 @@ class LauncherController {
     notify();
   }
 
+  Future<List<api.AppInfo>> _fetchCatalog() => _catalogRequest ??= _api
+      .getApps()
+      .whenComplete(() => _catalogRequest = null);
+
+  /// Updates capacity for displayed apps without changing tags or job state.
+  Future<void> refreshCapacity(final void Function() notify) async {
+    if (_disposed || _catalogRequest != null) return;
+    try {
+      final snapshot = await _fetchCatalog();
+      if (_disposed) return;
+      final capacityByRepo = {
+        for (final app in snapshot) app.repo: app.launchCapacity,
+      };
+      apps = [
+        for (final app in apps)
+          if (capacityByRepo.containsKey(app.repo))
+            api.AppInfo(
+              repo: app.repo,
+              tag: app.tag,
+              allTags: app.allTags,
+              tagTimestamp: app.tagTimestamp,
+              launchCapacity: capacityByRepo[app.repo],
+            )
+          else
+            app,
+      ];
+      notify();
+    } on Exception {
+      // Keep the last snapshot until a later refresh succeeds.
+    }
+  }
+
+  Future<void> _refreshCapacityAfterFinish(final void Function() notify) async {
+    // A request started before completion may still report the old capacity.
+    final inFlight = _catalogRequest;
+    if (inFlight != null) {
+      try {
+        await inFlight;
+      } on Exception {
+        // The next request can still succeed.
+      }
+    }
+    await refreshCapacity(notify);
+  }
+
   /// Fetches the app list from the API and restores any persisted jobs.
   ///
   /// Calls [notify] after each state change so the UI can rebuild.
   Future<void> refresh(final void Function() notify) async {
     _setStatus('Refreshing...', notify);
     try {
-      final loaded = await _api.getApps();
+      final loaded = await _fetchCatalog();
+      if (_disposed) return;
       apps = loaded;
 
       for (final a in loaded) {
@@ -138,7 +190,9 @@ class LauncherController {
       };
       await restoreJobs(currentTags, notify);
 
-      _setStatus('Loaded ${loaded.length} app(s)', notify);
+      final count = loaded.length;
+      final noun = count == 1 ? 'app' : 'apps';
+      _setStatus('Loaded $count $noun', notify);
     } on Exception catch (e) {
       _setStatus('Refresh failed', notify);
       _setLaunchJson({'error': e.toString()}, notify);
@@ -235,7 +289,7 @@ class LauncherController {
 
     _stopPolling(launchId);
 
-    await _pollUntilEnded(
+    final finished = await _pollUntilEnded(
       launchId,
       timeout: endTimeout,
       poll: endPollInterval,
@@ -247,6 +301,7 @@ class LauncherController {
 
     _setStatus('Job ended', notify);
     _setRowState(repo, tag, const RowState(kind: RowStateKind.idle), notify);
+    if (finished) unawaited(_refreshCapacityAfterFinish(notify));
   }
 
   /// Restores persisted jobs against the given [currentTags] map.
@@ -350,7 +405,7 @@ class LauncherController {
     _poller.stopTracking(launchId);
   }
 
-  Future<void> _pollUntilEnded(
+  Future<bool> _pollUntilEnded(
     final String launchId, {
     required final Duration timeout,
     required final Duration poll,
@@ -365,13 +420,16 @@ class LauncherController {
         if (st.status == 'NotFound' ||
             st.status == 'Succeeded' ||
             st.status == 'Failed') {
-          return;
+          return true;
         }
+      } on api.ApiException catch (error) {
+        return error.statusCode == 404;
       } on Exception {
-        return;
+        return false;
       }
 
       await Future<void>.delayed(poll);
     }
+    return false;
   }
 }
