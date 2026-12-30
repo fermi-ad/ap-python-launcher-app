@@ -28,7 +28,7 @@ void main() {
       await tester.pumpWidget(
         const MaterialApp(
           home: Scaffold(
-            body: StatusText(text: 'App is reachable: http://host:80/'),
+            body: StatusText(text: 'foo is reachable: http://host:80/'),
           ),
         ),
       );

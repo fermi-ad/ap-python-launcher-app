@@ -262,7 +262,7 @@ void main() {
         c.rowStateFor('ap-python/foo', 'latest').kind,
         models.RowStateKind.ready,
       );
-      expect(c.statusText, contains('App is reachable'));
+      expect(c.statusText, 'foo is reachable: http://host:80/');
 
       c.dispose();
     });

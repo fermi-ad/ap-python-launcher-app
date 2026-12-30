@@ -177,7 +177,8 @@ class LauncherPoller {
     final accessStatus = st.access.status;
 
     if (url != null && accessStatus == 'Ready') {
-      _onStatus('App is reachable: $url', tracked.notify);
+      final repoName = tracked.repo.split('/').last;
+      _onStatus('$repoName is reachable: $url', tracked.notify);
       _onRowState(
         tracked.repo,
         tracked.tag,
